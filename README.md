@@ -108,7 +108,7 @@ See **`docs/ARCHITECTURE-SSO-Master-v1.md`** for the full design and roadmap.
 
 ## Deploy
 
-The test deployment runs on **Render** (free plan) with a **Supabase (PostgreSQL)** database, auto-deployed from `master` via `render.yaml`. Setup steps: **`docs/DEPLOY-RENDER.md`**. A Cloudflare Containers setup (needs Workers Paid, manual workflow) is in **`docs/DEPLOY-CLOUDFLARE.md`**.
+The test deployment runs on your own computer with Docker, exposed through a free **Cloudflare Quick Tunnel**, with a **Supabase (PostgreSQL)** database. Setup steps: **`docs/DEPLOY-TUNNEL.md`**. A Render blueprint (`render.yaml`, **`docs/DEPLOY-RENDER.md`**) is also available. A Cloudflare Containers setup (needs Workers Paid, manual workflow) is in **`docs/DEPLOY-CLOUDFLARE.md`**.
 
 ---
 
