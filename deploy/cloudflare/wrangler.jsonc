@@ -24,7 +24,7 @@
   "vars": {
     // Public origin of the app, without trailing slash. It becomes the OIDC issuer and
     // the redirect URI, so it must be exactly the address people open.
-    "PUBLIC_URL": "https://sso-project.example.workers.dev",
+    "PUBLIC_URL": "https://sso-project.panduarahid.workers.dev",
     "ADMIN_EMAIL": "admin@fundadmin.local"
   }
   // Secrets (set with `wrangler secret put <NAME>` or in GitHub Actions):
