@@ -113,6 +113,9 @@ var identityServerBuilder = builder.Services.AddIdentityServer(options =>
 var signingKeyPem = builder.Configuration["IdentityServer:SigningKeyPem"];
 if (!string.IsNullOrWhiteSpace(signingKeyPem))
 {
+    // .env files and dashboards that only take single-line values get the PEM base64-encoded.
+    if (!signingKeyPem.Contains("-----BEGIN", StringComparison.Ordinal))
+        signingKeyPem = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(signingKeyPem.Trim()));
     var rsa = RSA.Create();
     rsa.ImportFromPem(signingKeyPem);
     identityServerBuilder.AddSigningCredential(

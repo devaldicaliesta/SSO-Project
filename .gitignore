@@ -24,3 +24,6 @@ Server/tempkey.jwk
 _run.log
 _run.err
 _e2e.ps1
+
+## Local secrets for the Cloudflare Tunnel setup
+deploy/tunnel/.env
