@@ -26,7 +26,10 @@ string RequiredSetting(string key, string devFallback) =>
     : isDevelopment ? devFallback
     : throw new InvalidOperationException($"Configuration '{key}' is required outside Development.");
 
-var authority = (builder.Configuration["Oidc:Authority"] ?? "https://localhost:5001").TrimEnd('/');
+// Render sets RENDER_EXTERNAL_URL to the service's public address, so no manual setting is needed there.
+var authority = (builder.Configuration["Oidc:Authority"]
+    ?? builder.Configuration["RENDER_EXTERNAL_URL"]
+    ?? "https://localhost:5001").TrimEnd('/');
 var bffClientId = builder.Configuration["Oidc:ClientId"] ?? "fundadmin-bff";
 var bffClientSecret = RequiredSetting("Oidc:ClientSecret", "fundadmin-bff-dev-secret");
 var adminEmail = builder.Configuration["Admin:Email"] ?? "admin@fundadmin.local";
