@@ -9,8 +9,8 @@ namespace Server;
 
 /// <summary>
 /// In-memory protocol configuration for the IdentityServer (resources, scopes,
-/// clients). Users/credentials are NO LONGER configured here — they live in SQL
-/// Server via ASP.NET Core Identity, and claims are issued by
+/// clients). Users/credentials are NO LONGER configured here — they live in the
+/// database via ASP.NET Core Identity, and claims are issued by
 /// <see cref="Server.Services.SsoProfileService"/>.
 /// </summary>
 public static class Config
@@ -49,7 +49,8 @@ public static class Config
     /// The first-party BFF client. The secret is supplied from configuration
     /// (never hard-coded) and stored hashed.
     /// </summary>
-    public static IEnumerable<IsClient> Clients(string bffClientSecret) =>
+    /// <param name="baseUrl">Public origin of the BFF host (the same app), without trailing slash.</param>
+    public static IEnumerable<IsClient> Clients(string bffClientSecret, string baseUrl) =>
         new List<IsClient>
         {
             new IsClient
@@ -67,8 +68,8 @@ public static class Config
 
                 RequireConsent = false,
 
-                RedirectUris = { "https://localhost:5001/signin-oidc" },
-                PostLogoutRedirectUris = { "https://localhost:5001/signout-callback-oidc" },
+                RedirectUris = { $"{baseUrl}/signin-oidc" },
+                PostLogoutRedirectUris = { $"{baseUrl}/signout-callback-oidc" },
 
                 AllowedScopes =
                 {

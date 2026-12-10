@@ -1,8 +1,11 @@
 using Duende.IdentityServer;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Server;
 using Server.Authorization;
 using Server.Services;
@@ -14,10 +17,21 @@ using SSO.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var authority = builder.Configuration["Oidc:Authority"] ?? "https://localhost:5001";
+var isDevelopment = builder.Environment.IsDevelopment();
+
+// Outside Development every secret must come from configuration (env / secret store):
+// falling back to a value that is published in this repository would be a backdoor.
+string RequiredSetting(string key, string devFallback) =>
+    builder.Configuration[key] is { Length: > 0 } value ? value
+    : isDevelopment ? devFallback
+    : throw new InvalidOperationException($"Configuration '{key}' is required outside Development.");
+
+var authority = (builder.Configuration["Oidc:Authority"] ?? "https://localhost:5001").TrimEnd('/');
 var bffClientId = builder.Configuration["Oidc:ClientId"] ?? "fundadmin-bff";
-// Secret comes from configuration (appsettings.Development.json / user-secrets / env).
-var bffClientSecret = builder.Configuration["Oidc:ClientSecret"] ?? "fundadmin-bff-dev-secret";
+var bffClientSecret = RequiredSetting("Oidc:ClientSecret", "fundadmin-bff-dev-secret");
+var adminEmail = builder.Configuration["Admin:Email"] ?? "admin@fundadmin.local";
+var adminPassword = RequiredSetting("Admin:Password", "Admin#FundAdmin2026!");
+var duendeLicenseKey = builder.Configuration["Duende:LicenseKey"];
 
 // Dev-only handler that accepts the local self-signed cert on the BFF back channel.
 static HttpClientHandler DevBackchannelHandler() => new()
@@ -28,7 +42,7 @@ static HttpClientHandler DevBackchannelHandler() => new()
 
 // =========================================================================
 // 1. PERSISTENCE + IDENTITY
-//    SsoDbContext (SQL Server) + the audit interceptor are registered by
+//    SsoDbContext (PostgreSQL) + the audit interceptor are registered by
 //    AddSsoInfrastructure. ASP.NET Core Identity is layered on top here, in the
 //    host, because SignInManager lives in the ASP.NET Core shared framework.
 //    AddIdentityCore (NOT AddIdentity) is used on purpose: it does not register
@@ -58,10 +72,12 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddSignInManager()
     .AddDefaultTokenProviders();
 
-// Protects per-user TOTP secrets at rest. In production escrow these keys to an
-// HSM / Vault (architecture §6.3); the file system is a dev convenience.
+// Protects per-user TOTP secrets at rest. The key ring lives in the database because
+// the container file system is wiped on every restart, which would make every
+// enrolled MFA secret unreadable. Long term, escrow these keys to an HSM / Vault
+// (architecture §6.3).
 builder.Services.AddDataProtection()
-    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "dp-keys")))
+    .PersistKeysToDbContext<SsoDbContext>()
     .SetApplicationName("SSO-PROJECT");
 
 // Audit context (who/where) resolved from the current request.
@@ -76,24 +92,39 @@ builder.Services.AddScoped<IAuditContextProvider, HttpContextAuditContextProvide
 var identityServerBuilder = builder.Services.AddIdentityServer(options =>
     {
         options.IssuerUri = authority;
+        options.LicenseKey = duendeLicenseKey;
         options.Authentication.CookieAuthenticationScheme =
             IdentityServerConstants.DefaultCookieAuthenticationScheme; // "idsrv"
 
-        // Dev: disable automatic key management (which needs a license and a
-        // Data-Protection-backed key store). We use a static developer signing key
-        // instead, so token signing never depends on a DP key ring that may have
-        // been reset ("key not found in the key ring"). Production keeps automatic
-        // key management (licensed) or a configured certificate.
-        if (builder.Environment.IsDevelopment())
-            options.KeyManagement.Enabled = false;
+        // Automatic key management is off everywhere: it keeps its keys on the file
+        // system, which a container loses on restart (every issued token would turn
+        // invalid). Development uses a developer key; other environments load a
+        // fixed RSA key from configuration.
+        options.KeyManagement.Enabled = false;
     })
     .AddInMemoryIdentityResources(Config.IdentityResources)
     .AddInMemoryApiScopes(Config.ApiScopes)
-    .AddInMemoryClients(Config.Clients(bffClientSecret))
+    .AddInMemoryClients(Config.Clients(bffClientSecret, authority))
     .AddProfileService<SsoProfileService>();
 
-if (builder.Environment.IsDevelopment())
+var signingKeyPem = builder.Configuration["IdentityServer:SigningKeyPem"];
+if (!string.IsNullOrWhiteSpace(signingKeyPem))
+{
+    var rsa = RSA.Create();
+    rsa.ImportFromPem(signingKeyPem);
+    identityServerBuilder.AddSigningCredential(
+        new RsaSecurityKey(rsa) { KeyId = builder.Configuration["IdentityServer:SigningKeyId"] ?? "sso-signing-1" },
+        SecurityAlgorithms.RsaSha256);
+}
+else if (isDevelopment)
+{
     identityServerBuilder.AddDeveloperSigningCredential(); // creates/loads tempkey.jwk
+}
+else
+{
+    throw new InvalidOperationException(
+        "Configuration 'IdentityServer:SigningKeyPem' (RSA private key, PEM) is required outside Development.");
+}
 
 // =========================================================================
 // 3. BFF AUTHENTICATION (Backend-for-Frontend) — unchanged, proven wiring.
@@ -137,10 +168,29 @@ builder.Services.AddAuthentication(options =>
         options.TokenValidationParameters.NameClaimType = "name";
         options.TokenValidationParameters.RoleClaimType = "role";
 
-        options.BackchannelHttpHandler = DevBackchannelHandler();
+        // Only the local self-signed certificate needs this; elsewhere the back
+        // channel validates TLS normally.
+        if (isDevelopment)
+            options.BackchannelHttpHandler = DevBackchannelHandler();
     });
 
-builder.Services.AddBff().AddServerSideSessions();
+builder.Services.AddBff(options => options.LicenseKey = duendeLicenseKey).AddServerSideSessions();
+
+// Behind Cloudflare, TLS ends at the edge and the Worker forwards plain HTTP to the
+// container. The Worker overwrites the X-Forwarded-* headers and is the container's
+// only ingress, so they can be trusted without a proxy allow-list.
+var trustForwardedHeaders = builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
+if (trustForwardedHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+            | ForwardedHeaders.XForwardedProto
+            | ForwardedHeaders.XForwardedHost;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 
 // Permission-based authorization: [Authorize(Policy = "perm:<code>")].
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
@@ -166,14 +216,12 @@ await using (var scope = app.Services.CreateAsyncScope())
         await sp.GetRequiredService<SsoDbContext>().Database.MigrateAsync();
 
         var seeder = sp.GetRequiredService<DbSeeder>();
-        var adminEmail = builder.Configuration["Admin:Email"] ?? "admin@fundadmin.local";
-        var adminPassword = builder.Configuration["Admin:Password"] ?? "Admin#FundAdmin2026!";
         await seeder.SeedAsync(adminEmail, adminPassword);
     }
     catch (Exception ex)
     {
         logger.LogError(ex,
-            "Database migrate/seed failed. Verify the 'Sso' connection string points at a reachable SQL Server and that migrations exist.");
+            "Database migrate/seed failed. Verify the 'Sso' connection string points at a reachable PostgreSQL database and that migrations exist.");
         throw;
     }
 }
@@ -182,10 +230,14 @@ await using (var scope = app.Services.CreateAsyncScope())
 // 5. MIDDLEWARE PIPELINE
 // =========================================================================
 
+// First, so scheme/host/client IP are correct for everything below (cookies, OIDC
+// redirect URIs, audit IP).
+if (trustForwardedHeaders)
+    app.UseForwardedHeaders();
+
 // Security headers (defense-in-depth). CSP tuned for Blazor WASM.
 // In Development we widen connect-src so VS Browser Link / hot-reload websockets
 // (ws/wss to random localhost ports) are not blocked; production stays strict.
-var isDevelopment = app.Environment.IsDevelopment();
 var connectSrc = isDevelopment
     ? "'self' ws: wss: http://localhost:* https://localhost:*"
     : "'self'";

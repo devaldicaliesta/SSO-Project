@@ -30,8 +30,7 @@ public static class DependencyInjection
         // scoped and resolved through the service-provider-aware options overload.
         services.AddScoped<AuditSaveChangesInterceptor>();
         services.AddDbContext<SsoDbContext>((sp, options) =>
-            options.UseSqlServer(connectionString, sql =>
-                    sql.MigrationsAssembly(typeof(SsoDbContext).Assembly.FullName))
+            SsoDbContext.UsePostgres(options, connectionString)
                 .AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()));
 
         services.AddScoped<IPermissionResolver, PermissionResolver>();

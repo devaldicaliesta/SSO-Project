@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sso-project",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  "containers": [
+    {
+      "class_name": "SsoContainer",
+      "image": "../../Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "basic",
+      // One instance only: BFF sessions and IdentityServer grants are still kept in
+      // memory, so every request must reach the same container.
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "SSO", "class_name": "SsoContainer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SsoContainer"] }],
+
+  "vars": {
+    // Public origin of the app, without trailing slash. It becomes the OIDC issuer and
+    // the redirect URI, so it must be exactly the address people open.
+    "PUBLIC_URL": "https://sso-project.example.workers.dev",
+    "ADMIN_EMAIL": "admin@fundadmin.local"
+  }
+  // Secrets (set with `wrangler secret put <NAME>` or in GitHub Actions):
+  //   SSO_DB_CONNECTION   Supabase session pooler connection string (Npgsql format)
+  //   OIDC_CLIENT_SECRET  random string, shared by the BFF and IdentityServer
+  //   ADMIN_PASSWORD      bootstrap admin password (must be changed on first login)
+  //   SIGNING_KEY_PEM     RSA private key (PEM) that signs tokens
+  //   DUENDE_LICENSE_KEY  optional, Duende license key
+}

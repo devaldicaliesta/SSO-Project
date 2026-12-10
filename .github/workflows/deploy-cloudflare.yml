@@ -1,0 +1,63 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/cloudflare/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      # Secrets come in through env, never through ${{ }} inside a script, so their
+      # values cannot be interpreted by the shell. Empty ones are skipped, which keeps
+      # whatever is already stored on the Worker.
+      - name: Write Worker secrets file
+        env:
+          SSO_DB_CONNECTION: ${{ secrets.SSO_DB_CONNECTION }}
+          OIDC_CLIENT_SECRET: ${{ secrets.OIDC_CLIENT_SECRET }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          SIGNING_KEY_PEM: ${{ secrets.SIGNING_KEY_PEM }}
+          DUENDE_LICENSE_KEY: ${{ secrets.DUENDE_LICENSE_KEY }}
+        run: |
+          node -e '
+            const names = ["SSO_DB_CONNECTION", "OIDC_CLIENT_SECRET", "ADMIN_PASSWORD", "SIGNING_KEY_PEM", "DUENDE_LICENSE_KEY"];
+            const secrets = Object.fromEntries(names.filter(n => process.env[n]).map(n => [n, process.env[n]]));
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/worker-secrets.json", JSON.stringify(secrets), { mode: 0o600 });
+          '
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          args=(--secrets-file "$RUNNER_TEMP/worker-secrets.json")
+          if [ -n "$PUBLIC_URL" ]; then args+=(--var "PUBLIC_URL:$PUBLIC_URL"); fi
+          npx wrangler deploy "${args[@]}"
+
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/worker-secrets.json"
