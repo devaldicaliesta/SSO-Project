@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.idea/
+*.user
+docs/
+deploy/cloudflare/node_modules/
+Server/dp-keys/
+Server/keys/
+**/tempkey.jwk
+**/appsettings.Development.json

@@ -1,10 +1,10 @@
 # FundAdmin SSO — Master Identity Platform (.NET 10) · Blazor WASM + BFF
 
-A centralized **Single Sign-On / identity platform** for an OJK-supervised multifinance context, built as a **hosted Blazor WebAssembly** app secured with the **Backend-for-Frontend (BFF)** pattern. It provides persistent **user & password management**, permission-based **RBAC with server-driven menus**, and **activity (audit) monitoring** — backed by **ASP.NET Core Identity + SQL Server** and **Duende IdentityServer**.
+A centralized **Single Sign-On / identity platform** for an OJK-supervised multifinance context, built as a **hosted Blazor WebAssembly** app secured with the **Backend-for-Frontend (BFF)** pattern. It provides persistent **user & password management**, permission-based **RBAC with server-driven menus**, and **activity (audit) monitoring** — backed by **ASP.NET Core Identity + PostgreSQL** and **Duende IdentityServer**.
 
 > **Why BFF?** In a plain SPA the access/ID tokens live in the browser (readable by JavaScript, exposed in the Network tab, vulnerable to XSS token theft). With BFF the **server** performs the OIDC code exchange and **keeps the tokens server-side**. The browser only ever holds an **HttpOnly, Secure session cookie** — no token is ever exposed to JavaScript.
 
-The solution is **self-contained**: it ships with a Duende IdentityServer dev IdP and an idempotent seeder, so the full **login → MFA → (forced password change) → dashboard** flow runs with a single command against your local SQL Server.
+The solution is **self-contained**: it ships with a Duende IdentityServer dev IdP and an idempotent seeder, so the full **login → MFA → (forced password change) → dashboard** flow runs with a single command against your local PostgreSQL.
 
 ---
 
@@ -32,11 +32,11 @@ The solution is **self-contained**: it ships with a Duende IdentityServer dev Id
 Get FundAdmin SSO running in 3 steps:
 
 ```bash
-# 1. Ensure .NET 10 SDK and SQL Server are installed
+# 1. Ensure .NET 10 SDK and PostgreSQL are installed
 dotnet --version
 
 # 2. Update connection string (Server/appsettings.Development.json)
-# Change "Server=DEVALDICALIESTA" to your SQL Server instance
+# Point "Host=localhost;..." at your PostgreSQL instance
 
 # 3. Run the app
 dotnet run --project Server
@@ -58,7 +58,7 @@ Follow the prompts for MFA setup and password change.
 | **Frontend** | Blazor WebAssembly (WASM) |
 | **Backend** | ASP.NET Core + BFF Pattern |
 | **Identity** | ASP.NET Core Identity + Duende IdentityServer 7.x |
-| **Database** | SQL Server (EF Core) |
+| **Database** | PostgreSQL / Supabase (EF Core + Npgsql) |
 | **Authentication** | OIDC + MFA (TOTP) |
 | **Authorization** | RBAC (Role-Based Access Control) with dynamic policies |
 | **Security** | HttpOnly/Secure cookies, CSRF protection, CSP headers |
@@ -68,7 +68,7 @@ Follow the prompts for MFA setup and password change.
 ## Highlights
 
 - **.NET 10** across all projects (`net10.0`), ASP.NET Core / EF Core / Identity `10.0.9`.
-- **Persistent identity** — ASP.NET Core Identity (GUID keys) over EF Core + SQL Server.
+- **Persistent identity** — ASP.NET Core Identity (GUID keys) over EF Core + PostgreSQL.
 - **Password management** — policy (≥12 chars, complexity), **no-reuse history** (last 5), **adaptive lockout**, admin reset (one-time temp password), and **forced password change** on first login.
 - **MFA (TOTP)** — per-user secret, **encrypted at rest** via the Data Protection API; QR enrollment; `amr = [pwd, mfa]`.
 - **Permission-based RBAC** — users → roles → permissions, plus per-user grant/deny overrides (**deny wins**). API gated by `[Authorize(Policy = "perm:...")]`; the navigation menu is **server-resolved** (`GET /api/menu`) so the UI only shows what you may access.
@@ -106,10 +106,16 @@ See **`docs/ARCHITECTURE-SSO-Master-v1.md`** for the full design and roadmap.
 
 ---
 
+## Deploy
+
+Production runs on **Cloudflare Containers** with a **Supabase (PostgreSQL)** database, deployed by GitHub Actions on every push to `master`. Setup steps: **`docs/DEPLOY-CLOUDFLARE.md`**.
+
+---
+
 ## Prerequisites
 
 - **.NET 10 SDK** (projects target `net10.0`).
-- **SQL Server** reachable locally. Default config points at instance **`DEVALDICALIESTA`** (= `localhost`) and database **`SSO-PROJECT`** with Windows Authentication. Adjust the connection string for your machine (see below).
+- **PostgreSQL** reachable locally (e.g. `docker run -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sso_project -p 5432:5432 postgres:17`). Adjust the connection string for your machine (see below).
 - A trusted local HTTPS dev certificate:
 
   ```bash
@@ -122,14 +128,13 @@ Set in `Server/appsettings.Development.json` → `ConnectionStrings:Sso`:
 
 ```json
 "ConnectionStrings": {
-  "Sso": "Server=DEVALDICALIESTA;Database=SSO-PROJECT;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+  "Sso": "Host=localhost;Port=5432;Database=sso_project;Username=postgres;Password=postgres"
 }
 ```
 
-> Change `Server=` to your instance (e.g. `localhost`, `.\SQLEXPRESS`, `(localdb)\MSSQLLocalDB`).
-> **Make sure SSMS is connected to the same instance** — otherwise the DB looks "missing" when it was actually created on a different server.
+> Change `Host=`/`Username=`/`Password=` to match your PostgreSQL instance. All tables live in the `sso` schema.
 
-The schema is created automatically: on startup the app runs **`Database.MigrateAsync()`** (applies the `InitialIdentityRbacAudit` migration, creating the DB if needed) and then an **idempotent seeder** inserts the permission catalogue, base roles, the menu tree, and the break-glass admin.
+The schema is created automatically: on startup the app runs **`Database.MigrateAsync()`** (applies the `InitialPostgres` migration, creating the DB if needed) and then an **idempotent seeder** inserts the permission catalogue, base roles, the menu tree, and the break-glass admin.
 
 ---
 
@@ -175,7 +180,7 @@ sequenceDiagram
     participant B as Browser (Blazor WASM)
     participant BFF as Server / BFF (confidential client)
     participant IdP as Duende IdentityServer (dev IdP)
-    participant DB as SQL Server (Identity)
+    participant DB as PostgreSQL (Identity)
 
     B->>BFF: GET / (unauthenticated) → /login → click login → GET /bff/login
     BFF->>IdP: 302 /connect/authorize (Code + PKCE)
