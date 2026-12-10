@@ -1,89 +1,87 @@
-.navbar-toggler {
-    background-color: rgba(255, 255, 255, 0.12);
-    border: none;
+/* The sidebar is paper like the rest of the page, separated by a rule, so the
+   content (tables, figures) stays the focal point instead of a dark rail. */
+.sidebar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
 }
 
-.top-row {
-    height: 3.75rem;
-    background: rgba(0, 0, 0, 0.18);
-}
-
-.navbar-brand {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: #fff;
+.brand-row {
     display: flex;
     align-items: center;
-    letter-spacing: -.01em;
+    justify-content: space-between;
+    gap: .75rem;
+    min-height: 3.5rem;
+    padding: .5rem 1.25rem;
+    border-bottom: 1px solid var(--rule);
 }
 
-.brand-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    background: #2563eb;
-    display: inline-grid;
-    place-items: center;
-    margin-right: .6rem;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+.wordmark {
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 1.05rem;
+    line-height: 1.15;
 }
+.wordmark span { display: block; font-weight: 400; font-size: .8rem; color: var(--ink-muted); }
+.wordmark:hover { color: var(--ink); }
+
+.menu-toggle {
+    font-family: var(--font);
+    font-size: .88rem;
+    font-weight: 500;
+    min-height: 2.75rem;
+    min-width: 4.5rem;
+    padding: 0 .8rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+}
+.menu-toggle:hover { background: var(--surface-sunk); border-color: var(--ink); }
+
+nav.collapsed { display: none; }
+
+nav ul { list-style: none; margin: 0; padding: 0; }
+nav > ul { padding: .75rem .75rem 1.25rem; }
 
 .nav-section {
-    color: #94a3b8;
-    font-size: .68rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .09em;
-    padding: 1rem 1.5rem .35rem;
+    display: block;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    padding: 1rem .75rem .3rem;
 }
 
-.nav-item {
-    font-size: 0.92rem;
-    padding: .15rem .85rem;
+nav ::deep .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 .75rem;
+    color: var(--ink);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    font-size: .93rem;
+}
+nav ::deep .nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
+nav ::deep .nav-link.active {
+    background: var(--accent-tint);
+    color: var(--accent);
+    font-weight: 600;
 }
 
-    .nav-item:first-of-type { padding-top: .85rem; }
-    .nav-item:last-of-type { padding-bottom: 1rem; }
+.nav-state { padding: 1rem 1.25rem; margin: 0; color: var(--ink-muted); font-size: .88rem; }
 
-    .nav-item ::deep a {
-        color: #cbd5e1;
-        border-radius: 10px;
-        height: 2.85rem;
-        display: flex;
-        align-items: center;
-        padding: 0 .9rem;
-        line-height: normal;
-        transition: background-color .15s ease, color .15s ease;
-    }
-
-.nav-item ::deep a.active {
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-    box-shadow: inset 3px 0 0 #3b82f6;
-}
-
-.nav-item ::deep a:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
-}
-
-.nav-item ::deep a .bi {
-    margin-right: .65rem;
-    font-size: 1.05rem;
-    width: 1.25rem;
-    text-align: center;
-}
-
-@media (min-width: 641px) {
-    .navbar-toggler { display: none; }
-
-    .collapse {
-        /* Never collapse the sidebar for wide screens */
-        display: block;
-    }
-
-    .nav-scrollable {
-        height: calc(100vh - 3.75rem);
+@media (min-width: 48rem) {
+    .sidebar {
+        width: 16rem;
+        flex: 0 0 16rem;
+        height: 100vh;
+        position: sticky;
+        top: 0;
         overflow-y: auto;
+        border-bottom: 0;
+        border-right: 1px solid var(--rule);
     }
+    .menu-toggle { display: none; }
+    nav.collapsed { display: block; }
 }

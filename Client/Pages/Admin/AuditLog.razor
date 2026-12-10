@@ -7,91 +7,97 @@
 
 <div class="page-head">
     <div class="crumb">Administration</div>
-    <h1>Activity Log</h1>
+    <h1 tabindex="-1">Log aktivitas</h1>
+    <div class="meta">Catatan ditulis otomatis oleh sistem. Aplikasi ini tidak menyediakan fitur ubah atau hapus catatan.</div>
 </div>
 
 @if (_data is null)
 {
-    <div class="text-center mt-5">
-        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Memuat...</span></div>
-        <p class="mt-2 text-muted">Memuat aktivitas...</p>
+    <div class="loading" role="status"><div class="spinner-border" aria-hidden="true"></div>Memuat aktivitas...</div>
+}
+else if (_loadFailed)
+{
+    <div class="state state-error" role="alert">
+        <h2>Log aktivitas tidak dapat dimuat</h2>
+        <p>Periksa koneksi atau izin Anda, lalu coba lagi.</p>
+        <button type="button" class="btn btn-outline-danger" @onclick="LoadAsync">Muat ulang</button>
     </div>
 }
 else if (_data.Items.Count == 0)
 {
-    <div class="empty-state">
-        <div class="icon"><span class="bi bi-clipboard-data"></span></div>
-        <h3>Belum ada aktivitas</h3>
-        <p class="mb-0">Aktivitas autentikasi dan perubahan data akan muncul di sini.</p>
+    <div class="state">
+        <h2>Belum ada aktivitas</h2>
+        <p>Login, perubahan pengguna dan peran, serta perubahan data akan tercatat di sini.</p>
     </div>
 }
 else
 {
-    <div class="card">
-        <div class="card-body p-0">
-            <table class="table table-sm table-hover mb-0">
+    <section class="panel" aria-labelledby="audit-title">
+        <div class="panel-head">
+            <h2 id="audit-title">Halaman @_data.Page dari @TotalPages</h2>
+            <span class="note">@_data.Total catatan</span>
+        </div>
+        <div class="table-wrap">
+            <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Waktu (UTC)</th>
-                        <th>Kategori</th>
-                        <th>Aksi</th>
-                        <th>Hasil</th>
-                        <th>Aktor</th>
-                        <th>Target</th>
-                        <th>IP</th>
+                        <th scope="col">Waktu (UTC)</th>
+                        <th scope="col">Kategori</th>
+                        <th scope="col">Aksi</th>
+                        <th scope="col">Hasil</th>
+                        <th scope="col">Aktor</th>
+                        <th scope="col">Target</th>
+                        <th scope="col">IP</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var e in _data.Items)
                     {
                         <tr>
-                            <td>@e.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td class="text-nowrap">@e.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
                             <td>@e.Category</td>
                             <td><code>@e.Action</code></td>
                             <td>
-                                <span class="badge @(e.Outcome == "Success" ? "bg-success" : "bg-danger")">@e.Outcome</span>
+                                <span class="tag @(e.Outcome == "Success" ? "" : "tag-danger")">@(e.Outcome == "Success" ? "Berhasil" : e.Outcome)</span>
                             </td>
-                            <td>@e.ActorUserName</td>
+                            <td>@(e.ActorUserName ?? "Sistem")</td>
                             <td>@(e.TargetType is null ? "" : $"{e.TargetType} {e.TargetId}")</td>
-                            <td>@e.IpAddress</td>
+                            <td class="mono">@e.IpAddress</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
-    <div class="d-flex justify-content-between align-items-center mt-3">
-        <small class="text-muted">Total @_data.Total &middot; Halaman @_data.Page</small>
-        <div>
-            <button class="btn btn-sm btn-outline-secondary" @onclick="PrevAsync" disabled="@(_page <= 1)">
-                <span class="bi bi-chevron-left"></span> Sebelumnya
-            </button>
-            <button class="btn btn-sm btn-outline-secondary" @onclick="NextAsync" disabled="@(!HasNext)">
-                Berikutnya <span class="bi bi-chevron-right"></span>
-            </button>
-        </div>
-    </div>
+    <nav class="d-flex justify-content-end gap-2" aria-label="Halaman log aktivitas">
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PrevAsync" disabled="@(_page <= 1)">Sebelumnya</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="NextAsync" disabled="@(!HasNext)">Berikutnya</button>
+    </nav>
 }
 
 @code {
     private PagedResult<AuditEventDto>? _data;
+    private bool _loadFailed;
     private int _page = 1;
     private const int PageSize = 50;
 
     private bool HasNext => _data is not null && _page * PageSize < _data.Total;
+    private int TotalPages => _data is null ? 1 : Math.Max(1, (int)Math.Ceiling(_data.Total / (double)PageSize));
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
+        _loadFailed = false;
         try
         {
             _data = await Http.GetFromJsonAsync<PagedResult<AuditEventDto>>(
-                $"api/audit?page={_page}&pageSize={PageSize}");
+                $"api/audit?page={_page}&pageSize={PageSize}") ?? new();
         }
         catch
         {
+            _loadFailed = true;
             _data = new PagedResult<AuditEventDto>();
         }
     }

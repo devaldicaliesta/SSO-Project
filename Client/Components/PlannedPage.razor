@@ -1,0 +1,18 @@
+@* Page shell for a menu destination whose feature is not built yet. The menu item
+   stays because the server grants it; the page says plainly that it is planned. *@
+
+<div class="page-head">
+    <div class="crumb">@Section</div>
+    <h1 tabindex="-1">@Title</h1>
+</div>
+
+<div class="state">
+    <h2>Segera hadir</h2>
+    <p>@Description Halaman ini belum berisi data dan akan diisi pada rilis berikutnya.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Section { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+}

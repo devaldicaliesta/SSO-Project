@@ -1,70 +1,36 @@
 @page "/login"
 @layout EmptyLayout
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.WebAssembly.Hosting
 @inject NavigationManager Navigation
+@inject IWebAssemblyHostEnvironment HostEnvironment
 
-<div class="login-wrap">
-    <div class="login-card">
-        <div class="login-brand">
-            <span class="login-mark"><span class="bi bi-graph-up-arrow"></span></span>
-        </div>
-        <h1 class="login-title">FundAdmin Asset Management</h1>
-        <p class="login-sub">Sistem Manajemen Aset Reksa Dana</p>
+<PageTitle>Masuk - FundAdmin Asset Management</PageTitle>
 
-        <button class="btn btn-primary btn-lg w-100 login-btn" @onclick="LoginWithSSO">
-            <span class="bi bi-box-arrow-in-right me-2"></span>
-            Login dengan SSO
+<main class="signin">
+    <div class="signin-box">
+        <div class="signin-word">FundAdmin <span>Asset Management</span></div>
+        <h1>Masuk ke konsol administrasi</h1>
+        <p class="signin-sub">Pengelolaan aset reksa dana. Masuk memakai akun SSO perusahaan Anda.</p>
+
+        <button type="button" class="btn btn-primary signin-btn" @onclick="LoginWithSSO">
+            Masuk dengan SSO
         </button>
 
-        <div class="login-divider"><span>akun pengembangan</span></div>
+        <p class="signin-foot">
+            Setelah password, Anda diminta kode 6 digit dari aplikasi autentikator.
+        </p>
 
-        <div class="login-cred">
-            <div><span class="bi bi-person me-2"></span>admin@fundadmin.local</div>
-            <div><span class="bi bi-shield-lock me-2"></span>Password sesuai konfigurasi <span class="login-mfa">+ MFA (TOTP)</span></div>
-        </div>
+        @if (HostEnvironment.IsDevelopment())
+        {
+            <div class="signin-dev">
+                <div class="signin-dev-title">Akun pengembangan (hanya tampil di Development)</div>
+                <div>Pengguna: <code>admin@fundadmin.local</code></div>
+                <div>Password: nilai <code>Admin:Password</code> di konfigurasi</div>
+            </div>
+        }
     </div>
-    <p class="login-foot">Diamankan dengan OIDC &middot; pola Backend-for-Frontend</p>
-</div>
-
-<style>
-    .login-wrap {
-        min-height: 100vh;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        background: #0f172a;
-        padding: 1.5rem;
-    }
-    .login-card {
-        background: #fff; width: 100%; max-width: 410px;
-        padding: 2.5rem 2.25rem; border-radius: 20px; text-align: center;
-        box-shadow: 0 25px 60px rgba(0, 0, 0, .45);
-    }
-    .login-brand { margin-bottom: 1.1rem; }
-    .login-mark {
-        display: inline-grid; place-items: center; width: 60px; height: 60px;
-        border-radius: 16px; font-size: 1.7rem; color: #fff;
-        background: #2563eb;
-        box-shadow: 0 10px 22px rgba(37, 99, 235, .4);
-    }
-    .login-title { font-size: 1.3rem; font-weight: 700; color: #0f172a; margin: 0; }
-    .login-sub { color: #64748b; font-size: .9rem; margin: .35rem 0 1.75rem; }
-    .login-btn { padding: .7rem; font-weight: 600; }
-    .login-divider {
-        display: flex; align-items: center; text-align: center;
-        color: #94a3b8; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
-        margin: 1.5rem 0 1rem;
-    }
-    .login-divider::before, .login-divider::after {
-        content: ""; flex: 1; height: 1px; background: #e2e8f0;
-    }
-    .login-divider span { padding: 0 .75rem; }
-    .login-cred {
-        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
-        padding: .8rem 1rem; font-size: .85rem; color: #334155; text-align: left;
-        font-family: ui-monospace, "Cascadia Code", monospace; line-height: 1.9;
-    }
-    .login-mfa { color: #2563eb; font-weight: 600; font-family: 'Segoe UI', sans-serif; }
-    .login-foot { color: rgba(255, 255, 255, .65); font-size: .75rem; margin-top: 1.25rem; }
-</style>
+</main>
 
 @code {
     [CascadingParameter]

@@ -1,69 +1,81 @@
 @using Shared
 @inject HttpClient Http
 
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">
-            <span class="brand-mark"><span class="bi bi-graph-up-arrow text-white"></span></span>
-            FundAdmin
-        </a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
+<div class="sidebar">
+    <div class="brand-row">
+        <a class="wordmark" href="">FundAdmin <span>Asset Management</span></a>
+        <button type="button" class="menu-toggle" aria-controls="main-nav"
+                aria-expanded="@(!collapseNavMenu ? "true" : "false")" @onclick="ToggleNavMenu">
+            @(collapseNavMenu ? "Menu" : "Tutup")
         </button>
     </div>
-</div>
 
-@* The menu is resolved server-side against the user's permissions (GET /api/menu).
-   The client renders exactly what it is allowed to see - no hardcoded links. *@
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
-    <nav class="flex-column">
-        @if (_menu is not null)
+    @* The menu is resolved server-side against the user's permissions (GET /api/menu).
+       The client renders exactly what it is allowed to see - no hardcoded links. *@
+    <nav id="main-nav" class="@NavMenuCssClass" aria-label="Menu utama">
+        @if (_menu is null)
         {
-            @foreach (var item in _menu)
-            {
-                @if (item.Children.Count == 0 && item.Route is not null)
+            <p class="nav-state" role="status">Memuat menu...</p>
+        }
+        else if (_loadFailed)
+        {
+            <p class="nav-state">Menu tidak dapat dimuat. Muat ulang halaman.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in _menu)
                 {
-                    <div class="nav-item">
-                        <NavLink class="nav-link" href="@item.Route" Match="@MatchFor(item.Route)">
-                            <span class="bi @item.Icon"></span> @item.Label
-                        </NavLink>
-                    </div>
-                }
-                else if (item.Children.Count > 0)
-                {
-                    <div class="nav-section">@item.Label</div>
-                    @foreach (var child in item.Children)
+                    @if (item.Children.Count == 0 && item.Route is not null)
                     {
-                        <div class="nav-item">
-                            <NavLink class="nav-link" href="@(child.Route ?? string.Empty)">
-                                <span class="bi @child.Icon"></span> @child.Label
+                        <li>
+                            <NavLink class="nav-link" href="@item.Route" Match="@MatchFor(item.Route)" @onclick="Collapse">
+                                @item.Label
                             </NavLink>
-                        </div>
+                        </li>
+                    }
+                    else if (item.Children.Count > 0)
+                    {
+                        <li class="nav-group">
+                            <span class="nav-section" id="@($"sec-{item.Id}")">@item.Label</span>
+                            <ul aria-labelledby="@($"sec-{item.Id}")">
+                                @foreach (var child in item.Children.Where(c => c.Route is not null))
+                                {
+                                    <li>
+                                        <NavLink class="nav-link" href="@child.Route" @onclick="Collapse">@child.Label</NavLink>
+                                    </li>
+                                }
+                            </ul>
+                        </li>
                     }
                 }
-            }
+            </ul>
         }
     </nav>
 </div>
 
 @code {
     private List<MenuItemDto>? _menu;
+    private bool _loadFailed;
     private bool collapseNavMenu = true;
 
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private string? NavMenuCssClass => collapseNavMenu ? "collapsed" : null;
 
     private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
+
+    // On phones the menu covers the page, so picking a link closes it.
+    private void Collapse() => collapseNavMenu = true;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _menu = await Http.GetFromJsonAsync<List<MenuItemDto>>("api/menu");
+            _menu = await Http.GetFromJsonAsync<List<MenuItemDto>>("api/menu") ?? new();
         }
         catch
         {
-            // Not signed in / network error -> render nothing.
             _menu = new List<MenuItemDto>();
+            _loadFailed = true;
         }
     }
 

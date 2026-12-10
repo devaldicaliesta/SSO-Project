@@ -6,80 +6,98 @@
 
 <PageTitle>Dashboard - FundAdmin Asset Management</PageTitle>
 
-<div class="container-fluid px-0">
-    @if (userProfile != null)
-    {
-        <div class="welcome-hero mb-4">
-            <h1>Selamat datang, @userProfile.Name <span class="role-pill">@userProfile.Role</span></h1>
-            <div class="sub"><span class="bi bi-envelope me-1"></span>@userProfile.Email</div>
-        </div>
+@if (isLoading)
+{
+    <div class="loading" role="status">
+        <div class="spinner-border" aria-hidden="true"></div>
+        Memuat data pengguna...
+    </div>
+}
+else if (userProfile is not null)
+{
+    <div class="page-head">
+        <h1 tabindex="-1">Selamat datang, @userProfile.Name</h1>
+        <div class="meta">@userProfile.Role &middot; @userProfile.Email</div>
+    </div>
 
-        <div class="stat-grid mb-4">
-            <div class="stat-card">
-                <div class="icon blue"><span class="bi bi-pie-chart-fill"></span></div>
-                <div>
-                    <div class="label">Total Fund Aktif</div>
-                    <div class="value">12</div>
-                    <div class="hint">Reksa Dana aktif periode ini</div>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="icon green"><span class="bi bi-clock-history"></span></div>
-                <div>
-                    <div class="label">Posisi Terakhir Diperbarui</div>
-                    <div class="value">@DateTime.Now.ToString("HH:mm")</div>
-                    <div class="hint">@DateTime.Now.ToString("dd MMM yyyy") &middot; waktu server</div>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="icon amber"><span class="bi bi-activity"></span></div>
-                <div>
-                    <div class="label">Aktivitas Terbaru</div>
-                    <div class="value">5</div>
-                    <div class="hint">Transaksi hari ini</div>
-                </div>
-            </div>
+    <section class="panel" aria-labelledby="figures-title">
+        <div class="panel-head">
+            <h2 id="figures-title">Ringkasan portofolio</h2>
+            <span class="note">Belum terhubung ke sumber data portofolio</span>
         </div>
+        @* TODO: replace each placeholder with a figure from the portfolio API once it exists. *@
+        <dl class="ledger-figures">
+            <div>
+                <dt>Reksa dana aktif</dt>
+                <dd>
+                    <span class="placeholder-value">[DATA ASLI]</span>
+                    <p class="hint">Jumlah reksa dana aktif pada periode berjalan.</p>
+                </dd>
+            </div>
+            <div>
+                <dt>Posisi terakhir diperbarui</dt>
+                <dd>
+                    <span class="placeholder-value">[DATA ASLI]</span>
+                    <p class="hint">Waktu posisi portofolio terakhir diperbarui.</p>
+                </dd>
+            </div>
+            <div>
+                <dt>Transaksi hari ini</dt>
+                <dd>
+                    <span class="placeholder-value">[DATA ASLI]</span>
+                    <p class="hint">Jumlah transaksi yang tercatat hari ini.</p>
+                </dd>
+            </div>
+        </dl>
+    </section>
 
-        <div class="card">
-            <div class="card-header d-flex align-items-center">
-                <span class="bi bi-shield-check me-2 text-success"></span>
-                Verifikasi Sesi (GET /api/me)
-            </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">
-                    Hasil panggilan API <code>/api/me</code> menggunakan cookie sesi BFF
-                    (tanpa token di browser):
-                </p>
-                <pre class="api-pre"><code>@apiResult</code></pre>
-                @if (isLoadingApi)
-                {
-                    <div class="text-center mt-3">
-                        <div class="spinner-border spinner-border-sm text-primary" role="status">
-                            <span class="visually-hidden">Memuat...</span>
-                        </div>
-                        <span class="ms-2">Memanggil API...</span>
-                    </div>
-                }
-            </div>
+    <section class="panel" aria-labelledby="session-title">
+        <div class="panel-head">
+            <h2 id="session-title">Sesi Anda</h2>
+            <span class="note">Dibaca dari <code>/api/me</code> memakai cookie sesi; tidak ada token di browser</span>
         </div>
-    }
-    else if (isLoading)
-    {
-        <div class="text-center mt-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Memuat...</span>
-            </div>
-            <p class="mt-2 text-muted">Memuat data pengguna...</p>
+        <div class="panel-body">
+            @if (isLoadingApi)
+            {
+                <div class="loading" role="status">
+                    <div class="spinner-border" aria-hidden="true"></div>
+                    Memeriksa sesi ke server...
+                </div>
+            }
+            else if (apiError is not null)
+            {
+                <div class="state state-error" role="alert">
+                    <h2>Sesi tidak dapat diverifikasi</h2>
+                    <p>@apiError</p>
+                    <button type="button" class="btn btn-outline-danger" @onclick="CallApiMe">Coba lagi</button>
+                </div>
+            }
+            else if (apiProfile is not null)
+            {
+                <dl class="facts">
+                    <dt>Nama</dt><dd>@apiProfile.Name</dd>
+                    <dt>Email</dt><dd>@apiProfile.Email</dd>
+                    <dt>Peran</dt><dd>@apiProfile.Role</dd>
+                </dl>
+            }
         </div>
-    }
-</div>
+    </section>
+}
+else
+{
+    <div class="state state-error" role="alert">
+        <h2>Data pengguna tidak tersedia</h2>
+        <p>@(apiError ?? "Sesi tidak ditemukan. Silakan masuk kembali.")</p>
+        <a class="btn btn-outline-danger" href="login">Kembali ke halaman masuk</a>
+    </div>
+}
 
 @code {
     private Shared.UserProfileDto? userProfile;
-    private string apiResult = "";
+    private Shared.UserProfileDto? apiProfile;
+    private string? apiError;
     private bool isLoading = true;
-    private bool isLoadingApi = false;
+    private bool isLoadingApi;
 
     protected override async Task OnInitializedAsync()
     {
@@ -96,41 +114,36 @@
                     Email = user.FindFirst("email")?.Value ?? "",
                     Role = user.FindFirst("role")?.Value ?? "Unknown"
                 };
-
-                await CallApiMe();
             }
         }
         catch (Exception ex)
         {
-            apiResult = $"Error: {ex.Message}";
+            apiError = ex.Message;
         }
         finally
         {
             isLoading = false;
         }
+
+        if (userProfile is not null)
+            await CallApiMe();
     }
 
     private async Task CallApiMe()
     {
         isLoadingApi = true;
+        apiError = null;
         try
         {
             var response = await Http.GetAsync("api/me");
-
             if (response.IsSuccessStatusCode)
-            {
-                var profile = await response.Content.ReadFromJsonAsync<Shared.UserProfileDto>();
-                apiResult = System.Text.Json.JsonSerializer.Serialize(profile,
-                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-            }
+                apiProfile = await response.Content.ReadFromJsonAsync<Shared.UserProfileDto>();
             else
-            {
-                apiResult = $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}";
-            }
+                apiError = $"Server menjawab HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).";
         }
         catch (Exception ex)
         {
-            apiResult = $"Exception: {ex.Message}";
+            apiError = $"Tidak dapat menghubungi server: {ex.Message}";
         }
         finally
         {
