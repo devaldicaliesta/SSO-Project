@@ -7,62 +7,101 @@
 
 <div class="page-head">
     <div class="crumb">Administration</div>
-    <h1>Roles &amp; Permissions</h1>
+    <h1 tabindex="-1">Peran &amp; Permission</h1>
 </div>
 
 @if (_error is not null)
 {
-    <div class="alert alert-danger d-flex justify-content-between align-items-center">
+    <div class="notice notice-danger" role="alert">
         <div>@_error</div>
-        <button class="btn-close" @onclick="() => _error = null"></button>
+        <button type="button" class="dismiss" aria-label="Tutup pesan kesalahan" @onclick="() => _error = null">Tutup</button>
     </div>
 }
 
-<div class="card mb-4">
-    <div class="card-header"><span class="bi bi-plus-circle me-2"></span>Tambah Peran</div>
-    <div class="card-body">
-        <div class="row g-2">
-            <div class="col-md-4"><input class="form-control" placeholder="Nama peran" @bind="_newRole.Name" /></div>
-            <div class="col-md-5"><input class="form-control" placeholder="Deskripsi" @bind="_newRole.Description" /></div>
-            <div class="col-md-3"><button class="btn btn-primary w-100" @onclick="CreateRoleAsync" disabled="@_busy">Buat Peran</button></div>
-        </div>
+<section class="panel" aria-labelledby="new-role-title">
+    <div class="panel-head">
+        <h2 id="new-role-title">Tambah peran</h2>
+        <span class="note">Permission diatur setelah peran dibuat</span>
     </div>
-</div>
+    <form class="panel-body" @onsubmit="CreateRoleAsync" @onsubmit:preventDefault>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="role-name">Nama peran</label>
+                <input id="role-name" class="form-control" autocomplete="off" required @bind="_newRole.Name" />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label" for="role-desc">Deskripsi</label>
+                <input id="role-desc" class="form-control" autocomplete="off" @bind="_newRole.Description" />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100" disabled="@_busy">
+                    @(_busy ? "Membuat..." : "Buat peran")
+                </button>
+            </div>
+        </div>
+    </form>
+</section>
 
 @if (_roles is null)
 {
-    <div class="text-center mt-4"><div class="spinner-border text-primary"></div></div>
+    <div class="loading" role="status"><div class="spinner-border" aria-hidden="true"></div>Memuat peran...</div>
+}
+else if (_loadFailed)
+{
+    <div class="state state-error" role="alert">
+        <h2>Daftar peran tidak dapat dimuat</h2>
+        <p>Periksa koneksi lalu coba lagi.</p>
+        <button type="button" class="btn btn-outline-danger" @onclick="LoadAsync">Muat ulang</button>
+    </div>
+}
+else if (_roles.Count == 0)
+{
+    <div class="state">
+        <h2>Belum ada peran</h2>
+        <p>Buat peran pertama dengan formulir di atas.</p>
+    </div>
 }
 else
 {
     @foreach (var role in _roles)
     {
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
+        var editing = _editingRoleId == role.Id;
+        <section class="panel" aria-labelledby="@($"role-{role.Id}")">
+            <div class="panel-head">
                 <div>
-                    <strong>@role.Name</strong>
-                    @if (role.IsSystemRole) { <span class="badge bg-info text-dark ms-2">system</span> }
-                    <div><small class="text-muted">@role.Description</small></div>
+                    <h2 id="@($"role-{role.Id}")">
+                        @role.Name
+                        @if (role.IsSystemRole) { <span class="tag tag-muted ms-1">Bawaan sistem</span> }
+                    </h2>
+                    @if (!string.IsNullOrWhiteSpace(role.Description))
+                    {
+                        <div class="note">@role.Description</div>
+                    }
                 </div>
                 <div>
-                    @if (_editingRoleId == role.Id)
+                    @if (editing)
                     {
-                        <button class="btn btn-sm btn-primary" @onclick="() => SavePermissionsAsync(role)">Simpan</button>
-                        <button class="btn btn-sm btn-link" @onclick="() => _editingRoleId = null">Batal</button>
+                        <button type="button" class="btn btn-sm btn-primary" @onclick="() => SavePermissionsAsync(role)">Simpan permission</button>
+                        <button type="button" class="btn btn-sm btn-link" @onclick="() => _editingRoleId = null">Batal</button>
                     }
                     else
                     {
-                        <button class="btn btn-sm btn-outline-dark" @onclick="() => EditPermissions(role)">Edit permission</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => EditPermissions(role)"
+                                aria-label="@($"Ubah permission {role.Name}")">Ubah permission</button>
                     }
                 </div>
             </div>
-            <div class="card-body">
-                @if (_editingRoleId == role.Id)
+            <div class="panel-body">
+                @if (editing)
                 {
+                    @if (_permissions.Count == 0)
+                    {
+                        <p class="mb-0">Katalog permission tidak dapat dimuat, jadi permission belum bisa diubah.</p>
+                    }
                     @foreach (var group in _permissions.GroupBy(p => p.Category))
                     {
-                        <div class="mb-2">
-                            <div class="fw-semibold small text-uppercase text-muted">@group.Key</div>
+                        <fieldset class="mb-3">
+                            <legend>@group.Key</legend>
                             @foreach (var p in group)
                             {
                                 var pid = $"perm_{role.Id}_{p.Code}";
@@ -71,29 +110,26 @@ else
                                            checked="@_editPerms.Contains(p.Code)"
                                            @onchange="e => TogglePerm(p.Code, e.Value is true)" />
                                     <label class="form-check-label" for="@pid">
-                                        @p.Name <code class="text-muted">@p.Code</code>
+                                        @p.Name <code>@p.Code</code>
                                     </label>
                                 </div>
                             }
-                        </div>
+                        </fieldset>
                     }
+                }
+                else if (role.Permissions.Count == 0)
+                {
+                    <p class="mb-0">Belum ada permission untuk peran ini.</p>
                 }
                 else
                 {
-                    @if (role.Permissions.Count == 0)
+                    @foreach (var permCode in role.Permissions)
                     {
-                        <span class="text-muted">Tidak ada permission.</span>
-                    }
-                    else
-                    {
-                        @foreach (var permCode in role.Permissions)
-                        {
-                            <span class="badge bg-light text-dark border me-1 mb-1">@permCode</span>
-                        }
+                        <span class="code-chip">@permCode</span>
                     }
                 }
             </div>
-        </div>
+        </section>
     }
 }
 
@@ -105,18 +141,20 @@ else
     private HashSet<string> _editPerms = new();
     private string? _error;
     private bool _busy;
+    private bool _loadFailed;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
         try { _permissions = await Http.GetFromJsonAsync<List<PermissionDto>>("api/permissions") ?? new(); }
-        catch (Exception ex) { _error = ex.Message; }
+        catch (Exception ex) { _error = $"Katalog permission tidak dapat dimuat: {ex.Message}"; }
     }
 
     private async Task LoadAsync()
     {
-        try { _roles = await Http.GetFromJsonAsync<List<RoleDto>>("api/roles"); }
-        catch (Exception ex) { _error = ex.Message; _roles = new(); }
+        _loadFailed = false;
+        try { _roles = await Http.GetFromJsonAsync<List<RoleDto>>("api/roles") ?? new(); }
+        catch { _loadFailed = true; _roles = new(); }
     }
 
     private void EditPermissions(RoleDto role)
@@ -135,8 +173,9 @@ else
     {
         try
         {
-            await Http.PutAsJsonAsync($"api/roles/{role.Id}/permissions",
+            var resp = await Http.PutAsJsonAsync($"api/roles/{role.Id}/permissions",
                 new SetRolePermissionsRequest { Permissions = _editPerms.ToList() });
+            if (!resp.IsSuccessStatusCode) { _error = await ApiError.ReadAsync(resp); return; }
             _editingRoleId = null;
             await LoadAsync();
         }
@@ -150,7 +189,7 @@ else
         {
             var resp = await Http.PostAsJsonAsync("api/roles", _newRole);
             if (resp.IsSuccessStatusCode) { _newRole = new(); await LoadAsync(); }
-            else { _error = await resp.Content.ReadAsStringAsync(); }
+            else { _error = await ApiError.ReadAsync(resp); }
         }
         catch (Exception ex) { _error = ex.Message; }
         finally { _busy = false; }

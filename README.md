@@ -108,7 +108,7 @@ See **`docs/ARCHITECTURE-SSO-Master-v1.md`** for the full design and roadmap.
 
 ## Deploy
 
-Production runs on **Cloudflare Containers** with a **Supabase (PostgreSQL)** database, deployed by GitHub Actions on every push to `master`. Setup steps: **`docs/DEPLOY-CLOUDFLARE.md`**.
+The test deployment runs on **Render** (free plan) with a **Supabase (PostgreSQL)** database, auto-deployed from `master` via `render.yaml`. Setup steps: **`docs/DEPLOY-RENDER.md`**. A Cloudflare Containers setup (needs Workers Paid, manual workflow) is in **`docs/DEPLOY-CLOUDFLARE.md`**.
 
 ---
 

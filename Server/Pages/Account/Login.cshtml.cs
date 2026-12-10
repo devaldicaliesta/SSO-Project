@@ -59,7 +59,7 @@ public class LoginModel : PageModel
         {
             await AuditAsync("Login.Password.Failed", AuditOutcome.Failure, AuditSeverity.Warning,
                 actorName: Username, reason: "unknown-user");
-            Error = "Invalid username or password.";
+            Error = "Email atau password salah.";
             return Page();
         }
 
@@ -67,7 +67,7 @@ public class LoginModel : PageModel
         {
             await AuditAsync("Login.Denied.Disabled", AuditOutcome.Failure, AuditSeverity.Warning,
                 actorId: user.Id, actorName: user.UserName);
-            Error = "This account is not active. Please contact an administrator.";
+            Error = "Akun ini tidak aktif. Hubungi administrator.";
             return Page();
         }
 
@@ -77,7 +77,7 @@ public class LoginModel : PageModel
         {
             await AuditAsync("Login.LockedOut", AuditOutcome.Failure, AuditSeverity.Critical,
                 actorId: user.Id, actorName: user.UserName);
-            Error = "Account temporarily locked due to repeated failed attempts. Try again later.";
+            Error = "Akun dikunci sementara karena terlalu banyak percobaan gagal. Coba lagi nanti.";
             return Page();
         }
 
@@ -85,7 +85,7 @@ public class LoginModel : PageModel
         {
             await AuditAsync("Login.Password.Failed", AuditOutcome.Failure, AuditSeverity.Warning,
                 actorId: user.Id, actorName: user.UserName, reason: "bad-password");
-            Error = "Invalid username or password.";
+            Error = "Email atau password salah.";
             return Page();
         }
 

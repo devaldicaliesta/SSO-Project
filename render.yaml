@@ -1,0 +1,31 @@
+# Render Blueprint: Dashboard → New → Blueprint → pilih repo ini.
+# Paket free cukup untuk uji coba: layanan tidur setelah ±15 menit tanpa trafik dan sesi login
+# (disimpan di memori) hilang saat itu.
+services:
+  - type: web
+    name: sso-project
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: master
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /.well-known/openid-configuration
+    envVars:
+      # Dockerfile membuat ASP.NET mendengar di 8080; ini memberi tahu Render port tersebut.
+      - key: PORT
+        value: "8080"
+      # Workstation GC: jejak memori lebih kecil untuk instance 512 MB.
+      - key: DOTNET_gcServer
+        value: "0"
+      - key: Admin__Email
+        value: admin@fundadmin.local
+      - key: Admin__Password
+        generateValue: true
+      - key: Oidc__ClientSecret
+        generateValue: true
+      # Diisi saat Blueprint dibuat (tidak disimpan di repo).
+      - key: ConnectionStrings__Sso
+        sync: false
+      - key: IdentityServer__SigningKeyPem
+        sync: false

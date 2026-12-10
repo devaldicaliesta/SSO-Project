@@ -1,0 +1,125 @@
+/*
+   Server sign-in pages (password, MFA, password change). Same ledger language as the
+   console (tokens in base.css), but standalone: these pages load before the
+   WebAssembly app and must stay small.
+*/
+
+body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.box {
+    width: 100%;
+    max-width: 26rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-top: 3px double var(--ink);
+    border-radius: var(--radius);
+    padding: 2rem 1.75rem;
+}
+
+.word { font-weight: 600; font-size: 1.05rem; line-height: 1.15; }
+.word span { display: block; font-weight: 400; font-size: .82rem; color: var(--ink-muted); }
+
+h1 { font-size: 1.35rem; margin: 1.75rem 0 .3rem; }
+.sub { color: var(--ink-muted); margin: 0 0 1.25rem; }
+
+label { display: block; font-size: .86rem; font-weight: 500; margin: 1rem 0 .3rem; }
+
+input[type="text"], input[type="password"], input[type="email"] {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    padding: .55rem .7rem;
+    min-height: 2.75rem;
+}
+input:hover { border-color: var(--ink-muted); }
+input:focus-visible { border-color: var(--accent); }
+
+input.code {
+    font-family: var(--mono);
+    font-size: 1.3rem;
+    letter-spacing: .3em;
+    text-align: center;
+}
+
+.btn {
+    display: block;
+    width: 100%;
+    margin-top: 1.5rem;
+    min-height: 2.9rem;
+    font: inherit;
+    font-weight: 500;
+    font-size: 1rem;
+    color: #fff;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+}
+.btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn:active { background: #0f3327; }
+
+.error {
+    border: 1px solid var(--danger);
+    background: var(--danger-tint);
+    color: var(--danger);
+    border-radius: var(--radius-sm);
+    padding: .6rem .8rem;
+    margin-bottom: .5rem;
+    font-size: .9rem;
+}
+
+.hint { color: var(--ink-muted); font-size: .86rem; margin: 1rem 0 0; }
+
+.dev-note {
+    margin-top: 1.25rem;
+    padding: .65rem .85rem;
+    border: 1px dashed var(--warn);
+    background: var(--warn-tint);
+    border-radius: var(--radius-sm);
+    font-size: .86rem;
+}
+.dev-note strong { color: var(--warn); }
+
+/* MFA enrolment */
+details.enroll {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    padding: .5rem .8rem;
+    margin: .25rem 0 .5rem;
+}
+details.enroll > summary {
+    color: var(--accent);
+    font-weight: 500;
+    font-size: .9rem;
+    min-height: 2.25rem;
+    display: flex;
+    align-items: center;
+}
+details.enroll > summary:hover { color: var(--accent-hover); text-decoration: underline; }
+details.enroll[open] > summary { margin-bottom: .5rem; }
+details.enroll ol { padding-left: 1.2rem; margin: .4rem 0 .8rem; font-size: .9rem; }
+details.enroll li + li { margin-top: .25rem; }
+.qr { text-align: center; }
+.qr img { width: 180px; height: 180px; image-rendering: pixelated; border: 1px solid var(--rule); }
+.key-label { font-size: .84rem; font-weight: 500; margin-top: .75rem; }
+.key {
+    font-family: var(--mono);
+    text-align: center;
+    font-size: .95rem;
+    letter-spacing: .08em;
+    background: var(--surface-sunk);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    padding: .5rem;
+    margin-top: .75rem;
+    user-select: all;
+    overflow-wrap: anywhere;
+}

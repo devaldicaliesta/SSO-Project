@@ -1,8 +1,7 @@
 name: Deploy to Cloudflare
 
+# Manual only while the app is hosted on Render (Cloudflare Containers need Workers Paid).
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,38 @@
+.signin {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.signin-box {
+    width: 100%;
+    max-width: 26rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-top: 3px double var(--ink);
+    border-radius: var(--radius);
+    padding: 2rem 1.75rem;
+}
+
+.signin-word { font-weight: 600; font-size: 1.05rem; line-height: 1.15; }
+.signin-word span { display: block; font-weight: 400; font-size: .82rem; color: var(--ink-muted); }
+
+h1 { font-size: 1.35rem; margin: 1.75rem 0 .4rem; }
+.signin-sub { color: var(--ink-muted); margin: 0 0 1.5rem; }
+
+.signin-btn { width: 100%; min-height: 2.9rem; font-size: 1rem; }
+
+.signin-foot { color: var(--ink-muted); font-size: .86rem; margin: 1rem 0 0; }
+
+.signin-dev {
+    margin-top: 1.5rem;
+    padding: .75rem .9rem;
+    border: 1px dashed var(--warn);
+    background: var(--warn-tint);
+    border-radius: var(--radius-sm);
+    font-size: .86rem;
+    color: var(--ink);
+}
+.signin-dev-title { font-weight: 600; color: var(--warn); margin-bottom: .25rem; }
